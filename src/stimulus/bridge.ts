@@ -1,29 +1,65 @@
-import { Application, Controller, type Context, type ControllerConstructor } from "@hotwired/stimulus";
+import {
+    Application,
+    Controller,
+    type Context,
+    type ControllerConstructor,
+} from "@hotwired/stimulus";
 
-type ControllerImporter = (() => Promise<ControllerConstructor> | ControllerConstructor);
+interface ControllerModule {
+    default: ControllerConstructor;
+}
+type ControllerImporter = () =>
+    | Promise<ControllerConstructor | ControllerModule>
+    | ControllerConstructor
+    | ControllerModule;
 
 interface LazyControllerProps {
     __stimulusLazyController?: boolean;
 }
 type LazyController = Controller & LazyControllerProps;
 
-declare const __VITE_ENCORE_PLUGIN_UX_CONTROLLERS__: Record<string, [() => Promise<import("@hotwired/stimulus").ControllerConstructor>, boolean]> | undefined;
-const symfonyUxControllers = __VITE_ENCORE_PLUGIN_UX_CONTROLLERS__;
+declare const __VITE_ENCORE_PLUGIN_UX_CONTROLLERS__:
+    | Record<string, [() => Promise<ControllerConstructor | ControllerModule>, boolean]>
+    | undefined;
+let symfonyUxControllers:
+    | Record<string, [() => Promise<ControllerConstructor | ControllerModule>, boolean]>
+    | undefined;
+try {
+    symfonyUxControllers = __VITE_ENCORE_PLUGIN_UX_CONTROLLERS__;
+} catch (_) {
+    symfonyUxControllers = undefined;
+}
 
-// @see https://esdiscuss.org/topic/add-reflect-isconstructor-and-reflect-iscallable#content-2
-function isConstructor(value: ControllerImporter | ControllerConstructor): value is ControllerConstructor {
-    try {
-        // @ts-expect-error Triggering an error on purpose
-        new new Proxy(value, {
-            construct() {
-                return {};
-            },
-        })();
-        return true;
-    }
-    catch (_) {
+function isConstructor(
+    value: ControllerImporter | ControllerConstructor,
+): value is ControllerConstructor {
+    if (typeof value !== "function") {
         return false;
     }
+    if (value === Controller || value.prototype instanceof Controller) {
+        return true;
+    }
+    return /^\s*class\b/.test(Function.prototype.toString.call(value));
+}
+
+function resolveControllerConstructor(
+    loaded: ControllerConstructor | ControllerModule,
+): ControllerConstructor {
+    if (typeof loaded === "object" && "default" in loaded) {
+        return loaded.default;
+    }
+    return loaded;
+}
+
+function defaultNormalizeIdentifier(filePath: string): string {
+    return filePath
+        .replace(/\\/g, "/")
+        .replace(/\.\w+$/, "")
+        .replace(/^(?:[^/]*\/)*?controllers\//, "")
+        .replace(/[_-]controller$/, "")
+        .replace(/\//g, "--")
+        .replace(/_/g, "-")
+        .toLowerCase();
 }
 
 /**
@@ -41,12 +77,17 @@ function createLazyController(importer: ControllerImporter): ControllerConstruct
         }
 
         override async initialize() {
-            if (this.application.controllers.find(
-                (controller: LazyController) => controller.identifier === this.identifier && controller.__stimulusLazyController,
-            )) {
+            if (
+                this.application.controllers.find(
+                    (controller: LazyController) =>
+                        controller.identifier === this.identifier &&
+                        controller.__stimulusLazyController,
+                )
+            ) {
                 return;
             }
-            const constructor = await importer();
+            const loaded = await importer();
+            const constructor = resolveControllerConstructor(loaded);
             // Overwrite the constructor with the one returned by the lazy loader
             this.application.register(this.identifier, constructor);
         }
@@ -68,9 +109,9 @@ interface StimulusBridgeOptions {
      * startStimulusApp({
      *     hello_controller: () => import('./hello_controller'),
      * }, {
-     *     shouldEagerLoad: (key) => key..replace(/\.\w+$/, "")
-     *         .replace(/^.*\/controllers\//, "")
-     *         .replace(/_controller$/, "")
+     *     normalizer: (key) => key.replace(/\.\w+$/, "")
+     *         .replace(/^(?:[^/]*\/)*?controllers\//, "")
+     *         .replace(/[_-]controller$/, "")
      *         .replace(/\//g, "--")
      *         .replace(/_/g, "-")
      *         .toLowerCase()
@@ -88,7 +129,7 @@ interface StimulusBridgeOptions {
      * startStimulusApp({
      *     hello_lazy_controller: () => import('./hello_lazy_controller'),
      * }, {
-     *     shouldEagerLoad: (key) => key.endsWith('_lazy_controller')
+     *     shouldEagerLoad: (key) => !key.endsWith('_lazy_controller')
      * });
      * ```
      */
@@ -102,50 +143,43 @@ type ContextBody = Record<string, ControllerImporter | ControllerConstructor>;
  * @param context - An object mapping controller names to controller constructors or lazy controller loaders
  * @param options - Additional options to configure the application
  */
-export function startStimulusApp(context?: ContextBody | ContextBody[], options?: StimulusBridgeOptions): Application {
+export function startStimulusApp(
+    context?: ContextBody | ContextBody[],
+    options?: StimulusBridgeOptions,
+): Application {
     const app = Application.start();
     if (options?.debug) {
         app.debug = true;
     }
     if (context) {
-        const controllerMappings: ContextBody[] = Array.isArray(context)
-            ? context
-            : [context];
+        const controllerMappings: ContextBody[] = Array.isArray(context) ? context : [context];
 
         for (const ctx of controllerMappings) {
             for (const [path, importer] of Object.entries(ctx)) {
                 const identifier = options?.normalizer
                     ? options.normalizer(path)
-                    : path.replace(/\.\w+$/, "")
-                        .replace(/^.*\/controllers\//, "")
-                        .replace(/_controller$/, "")
-                        .replace(/\//g, "--")
-                        .replace(/_/g, "-")
-                        .toLowerCase();
+                    : defaultNormalizeIdentifier(path);
                 if (isConstructor(importer)) {
                     app.register(identifier, importer);
-                }
-                else if (options?.shouldEagerLoad?.(path, identifier)) {
+                } else if (options?.shouldEagerLoad?.(path, identifier)) {
                     queueMicrotask(async () => {
-                        const contructor = await importer();
-                        app.register(identifier, contructor);
+                        const loaded = await importer();
+                        app.register(identifier, resolveControllerConstructor(loaded));
                     });
-                }
-                else {
+                } else {
                     app.register(identifier, createLazyController(importer));
                 }
             }
         }
-    };
+    }
     if (symfonyUxControllers) {
         for (const [identifier, info] of Object.entries(symfonyUxControllers)) {
             const [importer, lazy] = info;
             if (lazy) {
                 app.register(identifier, createLazyController(importer));
-            }
-            else {
-                importer().then((constructor) => {
-                    app.register(identifier, constructor);
+            } else {
+                importer().then((loaded) => {
+                    app.register(identifier, resolveControllerConstructor(loaded));
                 });
             }
         }

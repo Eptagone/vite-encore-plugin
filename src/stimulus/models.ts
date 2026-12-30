@@ -13,12 +13,13 @@ export interface StimulusControllerInfo {
 interface StimulusUxControllerInfo {
     main: string;
     name?: string;
-    enabled: boolean;
-    fetch: "eager" | "lazy";
+    enabled?: boolean;
+    fetch?: "eager" | "lazy";
+    autoimport?: Record<string, boolean>;
 }
 
 export interface StimulusUxPackage {
-    symfony: {
-        controllers: Record<string, StimulusUxControllerInfo>;
+    symfony?: {
+        controllers?: Record<string, StimulusUxControllerInfo>;
     };
 }

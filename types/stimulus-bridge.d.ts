@@ -1,6 +1,7 @@
-import type { ControllerConstructor } from "@hotwired/stimulus";
-
 declare module "@symfony/stimulus-bridge" {
+    type ControllerConstructor = import("@hotwired/stimulus").ControllerConstructor;
+    type Application = import("@hotwired/stimulus").Application;
+
     interface StimulusBridgeOptions {
         /**
          * Enable debug mode
@@ -16,9 +17,9 @@ declare module "@symfony/stimulus-bridge" {
          * startStimulusApp({
          *     hello_controller: () => import('./hello_controller'),
          * }, {
-         *     shouldEagerLoad: (key) => key..replace(/\.\w+$/, "")
-         *         .replace(/^.*\/controllers\//, "")
-         *         .replace(/_controller$/, "")
+         *     normalizer: (key) => key.replace(/\.\w+$/, "")
+         *         .replace(/^(?:[^/]*\/)*?controllers\//, "")
+         *         .replace(/[_-]controller$/, "")
          *         .replace(/\//g, "--")
          *         .replace(/_/g, "-")
          *         .toLowerCase()
@@ -36,14 +37,15 @@ declare module "@symfony/stimulus-bridge" {
          * startStimulusApp({
          *     hello_lazy_controller: () => import('./hello_lazy_controller'),
          * }, {
-         *     shouldEagerLoad: (key) => key.endsWith('_lazy_controller')
+         *     shouldEagerLoad: (key) => !key.endsWith('_lazy_controller')
          * });
          * ```
          */
         shouldEagerLoad?: (key: string, controllerName: string) => boolean;
     }
 
-    type ContextBody = Record<string, (() => Promise<ControllerConstructor> | ControllerConstructor) | ControllerConstructor>;
+    type ControllerModule = { default: ControllerConstructor };
+    type ContextBody = Record<string, (() => Promise<ControllerConstructor | ControllerModule> | ControllerConstructor | ControllerModule) | ControllerConstructor>;
 
     /**
      * Starts a Stimulus application with the given controllers

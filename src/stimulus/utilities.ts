@@ -8,49 +8,60 @@ export function parseStimulusManifest(unsafeData: unknown): StimulusBridgeManife
         entrypoints: [],
     };
 
-    if (unsafeData.entrypoints) {
-        if (!Array.isArray(unsafeData.entrypoints) || Object.values(unsafeData.entrypoints).some(value => typeof value !== "string")) {
+    if (unsafeData.entrypoints !== undefined && unsafeData.entrypoints !== null) {
+        if (
+            !Array.isArray(unsafeData.entrypoints) ||
+            Object.values(unsafeData.entrypoints).some((value) => typeof value !== "string")
+        ) {
             throw new TypeError("entrypoints must be an array of strings", { cause: unsafeData });
         }
 
         manifest.entrypoints = unsafeData.entrypoints;
     }
 
-    if (unsafeData.controllers) {
+    if (unsafeData.controllers !== undefined && unsafeData.controllers !== null) {
         assertObject("controllers", unsafeData.controllers);
         for (const [key, value] of Object.entries(unsafeData.controllers)) {
             assertObject(`controllers.${key}`, value);
             const controllerInfo: Record<string, StimulusControllerInfo> = {};
             for (const [controllerKey, controllerValue] of Object.entries(value)) {
-                assertObject("controllers", controllerValue);
+                assertObject(`controllers.${key}.${controllerKey}`, controllerValue);
                 let enabled: boolean | undefined;
-                let fetch: "eager" | "lazy" = "eager";
+                let fetch: "eager" | "lazy" | undefined;
 
                 if (controllerValue.enabled !== undefined) {
                     if (typeof controllerValue.enabled === "boolean") {
                         enabled = controllerValue.enabled;
-                    }
-                    else {
-                        throw new TypeError(`controllers.${controllerKey}.enabled must be a boolean`, { cause: unsafeData });
+                    } else {
+                        throw new TypeError(
+                            `controllers.${key}.${controllerKey}.enabled must be a boolean`,
+                            { cause: unsafeData },
+                        );
                     }
                 }
                 if (controllerValue.fetch !== undefined) {
                     if (typeof controllerValue.fetch === "string") {
                         if (controllerValue.fetch === "eager" || controllerValue.fetch === "lazy") {
                             fetch = controllerValue.fetch;
+                        } else {
+                            throw new TypeError(
+                                `controllers.${key}.${controllerKey}.fetch must be 'eager' or 'lazy'`,
+                                { cause: unsafeData },
+                            );
                         }
-                        else {
-                            throw new TypeError(`controllers.${controllerKey}.fetch must be 'eager' or 'lazy'`, { cause: unsafeData });
-                        }
-                    }
-                    else {
-                        throw new TypeError(`controllers.${controllerKey}.fetch must be a string`, { cause: unsafeData });
+                    } else {
+                        throw new TypeError(
+                            `controllers.${key}.${controllerKey}.fetch must be a string`,
+                            { cause: unsafeData },
+                        );
                     }
                 }
 
-                const info: StimulusControllerInfo = {
-                    fetch,
-                };
+                const info: StimulusControllerInfo = {};
+
+                if (fetch !== undefined) {
+                    info.fetch = fetch;
+                }
 
                 if (enabled !== undefined) {
                     info.enabled = enabled;
@@ -60,25 +71,39 @@ export function parseStimulusManifest(unsafeData: unknown): StimulusBridgeManife
                     if (typeof controllerValue.name === "string") {
                         if (controllerValue.name.length > 0) {
                             info.name = controllerValue.name;
+                        } else {
+                            throw new TypeError(
+                                `controllers.${key}.${controllerKey}.name must be a non-empty string`,
+                                { cause: unsafeData },
+                            );
                         }
-                        else {
-                            throw new TypeError(`controllers.${controllerKey}.name must be a non-empty string`, { cause: unsafeData });
-                        }
-                    }
-                    else {
-                        throw new TypeError(`controllers.${controllerKey}.name must be a string`, { cause: unsafeData });
+                    } else {
+                        throw new TypeError(
+                            `controllers.${key}.${controllerKey}.name must be a string`,
+                            { cause: unsafeData },
+                        );
                     }
                 }
 
-                if (controllerInfo.autoimport) {
-                    assertObject("autoimport", controllerInfo.autoimport);
+                if (
+                    controllerValue.autoimport !== undefined &&
+                    controllerValue.autoimport !== null
+                ) {
+                    assertObject(
+                        `controllers.${key}.${controllerKey}.autoimport`,
+                        controllerValue.autoimport,
+                    );
                     info.autoimport = {};
-                    for (const [key, value] of Object.entries(controllerInfo.autoimport)) {
-                        if (typeof value === "boolean") {
-                            info.autoimport[key] = value;
-                        }
-                        else {
-                            throw new TypeError(`controllers.${controllerKey}.autoimport.${key} must be a boolean`, { cause: unsafeData });
+                    for (const [autoimportKey, autoimportValue] of Object.entries(
+                        controllerValue.autoimport,
+                    )) {
+                        if (typeof autoimportValue === "boolean") {
+                            info.autoimport[autoimportKey] = autoimportValue;
+                        } else {
+                            throw new TypeError(
+                                `controllers.${key}.${controllerKey}.autoimport.${autoimportKey} must be a boolean`,
+                                { cause: unsafeData },
+                            );
                         }
                     }
                 }
