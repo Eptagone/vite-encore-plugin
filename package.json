@@ -8,12 +8,12 @@
     "symfony",
     "vite"
   ],
-  "bugs": "https://github.com/eptagone/vite-encore-plugin/issues",
+  "bugs": "https://github.com/Eptagone/vite-encore-plugin/issues",
   "license": "MIT",
   "author": "Quetzal Rivera",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/eptagone/vite-encore-plugin.git"
+    "url": "git+https://github.com/Eptagone/vite-encore-plugin.git"
   },
   "type": "module",
   "exports": {
