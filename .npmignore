@@ -1,8 +1,11 @@
 .vscode
+.oxfmtrc.json
+.oxlintrc.json
 example-projects
 lefthook.yml
 src
-eslint.config.mjs
+tests
 pnpm-workspace.yaml
 tsconfig.json
-tsup.config.ts
+tsdown.config.ts
+vitest.config.ts

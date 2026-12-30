@@ -9,6 +9,6 @@ pre-commit:
     typescript-check:
       glob: "*.{ts,tsx,astro,css}"
       run: pnpm exec tsc
-    elint:
+    oxlint:
       glob: "*.{ts,tsx}"
-      run: pnpm exec eslint src
+      run: pnpm exec oxlint src tests

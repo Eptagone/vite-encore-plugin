@@ -1,0 +1,64 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "options": {
+    "typeAware": true,
+    "typeCheck": true
+  },
+  "plugins": ["typescript", "unicorn", "oxc"],
+  "jsPlugins": ["eslint-plugin-tsdoc", "@stylistic/eslint-plugin"],
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": [".agents/**"],
+  "env": {
+    "builtin": true
+  },
+  "rules": {
+    "no-var": "error",
+    "no-unused-vars": [
+      "error",
+      {
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_",
+        "argsIgnorePattern": "^_"
+      }
+    ],
+    "prefer-const": "warn",
+    "@stylistic/quotes": [
+      "warn",
+      "double",
+      {
+        "avoidEscape": true
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["*.ts", "*.tsx", "*.astro"],
+      "rules": {
+        "typescript/no-unnecessary-type-assertion": "warn",
+        "typescript/no-explicit-any": "warn",
+        "typescript/array-type": "warn",
+        "typescript/ban-ts-comment": [
+          "warn",
+          {
+            "ts-expect-error": "allow-with-description"
+          }
+        ],
+        "tsdoc/syntax": "warn",
+        "typescript/consistent-type-definitions": "warn",
+        "typescript/no-unnecessary-condition": "warn",
+        "typescript/no-floating-promises": "off",
+        "typescript/triple-slash-reference": "off",
+        "typescript/no-misused-spread": "off"
+      }
+    },
+    {
+      "files": ["*.tsx"],
+      "rules": {
+        "no-unassigned-vars": "off",
+        "@stylistic/jsx-self-closing-comp": "warn"
+      }
+    }
+  ]
+}

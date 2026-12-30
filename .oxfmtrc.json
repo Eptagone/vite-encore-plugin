@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": [],
+  "endOfLine": "lf",
+  "semi": true,
+  "tabWidth": 4,
+  "sortTailwindcss": true,
+  "sortPackageJson": true,
+  "jsdoc": false,
+  "excludeFiles": ["imagedefinitions.json"],
+  "overrides": [
+    {
+      "files": ["*.json", "*.yaml", "*.yml"],
+      "options": {
+        "tabWidth": 2
+      }
+    }
+  ]
+}

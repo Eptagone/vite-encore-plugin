@@ -5,7 +5,9 @@ export default defineConfig((cmdConfig) => {
         clean: true,
         dts: true,
         minify: !cmdConfig.watch,
-        skipNodeModulesBundle: true,
+        deps: {
+            neverBundle: true,
+        },
         format: ["esm", "cjs"],
         shims: true,
         banner: {
@@ -37,7 +39,9 @@ export default defineConfig((cmdConfig) => {
                 bridge: "src/stimulus/bridge.ts",
             },
             platform: "browser",
-            external: ["@hotwired/stimulus"],
+            deps: {
+                neverBundle: ["@hotwired/stimulus"],
+            },
         },
     ];
 });

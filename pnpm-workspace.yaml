@@ -2,9 +2,11 @@ packages:
   - .
   - example-projects/*
 
-ignoredBuiltDependencies:
-  - core-js
-  - esbuild
+allowBuilds:
+  core-js: false
+  esbuild: false
+  lefthook: true
 
-onlyBuiltDependencies:
-  - lefthook
+permissions:
+  tsdown:
+    skills: true

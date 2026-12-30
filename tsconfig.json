@@ -14,8 +14,6 @@
     "forceConsistentCasingInFileNames": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "allowJs": true,
-    "jsx": "preserve",
     "strict": true,
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,
@@ -25,7 +23,20 @@
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
     "allowUnreachableCode": false,
-    "allowUnusedLabels": false
+    "allowUnusedLabels": false,
+    "noImplicitAny": true,
+    "types": [
+      "node",
+      "vitest/importMeta"
+    ],
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "@/tests/*": [
+        "./tests/*"
+      ]
+    }
   },
   "include": [
     "**/*"
