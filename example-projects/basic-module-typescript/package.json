@@ -1,9 +1,9 @@
 {
     "type": "module",
     "devDependencies": {
-        "typescript": "^5.9.3",
-        "vite": "^7.3.1",
-        "vite-encore-plugin": "link:../../.."
+        "typescript": "^7.1.2",
+        "vite": "^8.4.6",
+        "vite-encore-plugin": "workspace:*"
     },
     "license": "UNLICENSED",
     "private": true,

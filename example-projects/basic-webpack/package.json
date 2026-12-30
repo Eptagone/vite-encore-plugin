@@ -1,15 +1,15 @@
 {
     "devDependencies": {
-        "@babel/core": "^7.28.6",
-        "@babel/preset-env": "^7.28.6",
-        "@symfony/stimulus-bridge": "^4.0.1",
-        "@symfony/webpack-encore": "^5.3.1",
-        "core-js": "^3.48.0",
+        "@babel/core": "^8.1.9",
+        "@babel/preset-env": "^8.1.5",
+        "@symfony/stimulus-bridge": "^4.0.3",
+        "@symfony/webpack-encore": "^7.2.1",
+        "core-js": "^3.52.0",
         "file-loader": "^6.2.0",
         "regenerator-runtime": "^0.14.1",
-        "webpack": "^5.104.1",
-        "webpack-cli": "^6.0.1",
-        "webpack-dev-server": "^5.2.3"
+        "webpack": "^5.114.5",
+        "webpack-cli": "^8.0.0",
+        "webpack-dev-server": "^6.4.1"
     },
     "license": "UNLICENSED",
     "private": true,

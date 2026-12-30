@@ -1,8 +1,8 @@
 {
     "type": "module",
     "devDependencies": {
-        "vite": "^7.3.1",
-        "vite-encore-plugin": "link:../../.."
+        "vite": "^8.4.6",
+        "vite-encore-plugin": "workspace:*"
     },
     "license": "UNLICENSED",
     "private": true,
