@@ -1,44 +1,67 @@
 import path from "path";
 import type { ResolvedViteEncorePluginOptions } from "./options";
-import { isUrl } from "./utilities";
+import { isUrl, normalizeSlashes } from "./utilities";
+
+function ensureTrailingSlash(value: string): string {
+    return value.endsWith("/") ? value : `${value}/`;
+}
 
 export abstract class BuilderBase {
     #useDevServer = false;
+    #serverUrlOverride: URL | undefined;
     protected options?: ResolvedViteEncorePluginOptions;
 
     abstract applyOptions(options: ResolvedViteEncorePluginOptions): void;
+    abstract reset(): void;
 
     protected loadRequiredConfig(options: ResolvedViteEncorePluginOptions) {
         this.options = options;
     }
 
     protected applyBasePath(filepath: string) {
+        const normalizedFilepath = normalizeSlashes(filepath);
+        const serverUrl = this.#serverUrlOverride ?? this.options?.serverUrl;
         let base: string | URL | undefined = this.options?.viteOptions.base;
-        if (this.#useDevServer && this.options?.serverUrl) {
-            if (base) {
+
+        if (this.#useDevServer && serverUrl) {
+            if (base && base !== "./" && base !== ".") {
                 if (isUrl(base)) {
-                    base = new URL(base);
-                    base = new URL(base.pathname, this.options.serverUrl);
+                    const parsedBase = new URL(base);
+                    base = new URL(ensureTrailingSlash(parsedBase.pathname), serverUrl);
+                } else {
+                    const normalizedBase = normalizeSlashes(base);
+                    const pathname = normalizedBase.startsWith("/")
+                        ? normalizedBase
+                        : `/${normalizedBase}`;
+                    base = new URL(ensureTrailingSlash(pathname), serverUrl);
                 }
-                else {
-                    base = new URL(base, this.options.serverUrl);
-                }
-            }
-            else {
-                base = this.options.serverUrl;
+            } else {
+                base = serverUrl;
             }
         }
 
         if (base) {
             if (base instanceof URL || isUrl(base)) {
-                return new URL(filepath, base).href;
+                const baseHref = ensureTrailingSlash(base instanceof URL ? base.href : base);
+                if (normalizedFilepath.startsWith("/@fs/")) {
+                    return new URL(normalizedFilepath, baseHref).href;
+                }
+                const relativeFilepath = normalizedFilepath
+                    .replace(/^\.\//, "")
+                    .replace(/^\/+/, "");
+                return new URL(relativeFilepath, baseHref).href;
             }
-            return path.join(base, filepath);
+            const normalizedBase = normalizeSlashes(base);
+            const cleanPath = normalizedFilepath.replace(/^\.\//, "").replace(/^\/+/, "");
+            return path.posix.join(normalizedBase, cleanPath);
         }
-        return filepath;
+        return normalizedFilepath;
     }
 
-    public useDevServer() {
+    public useDevServer(serverUrl?: URL) {
         this.#useDevServer = true;
+        if (serverUrl) {
+            this.#serverUrlOverride = serverUrl;
+        }
     }
 }

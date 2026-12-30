@@ -11,6 +11,11 @@ export interface IntegrityHashesOptions {
      * Hash algorithms to use.
      * @defaultValue ["sha384"]
      */
+    algorithms?: string[];
+}
+
+export interface InitializedIntegrityHashesOptions {
+    enabled: boolean;
     algorithms: string[];
 }
 
@@ -24,7 +29,43 @@ export interface StimulusBridgeOptions {
      * Relative path to the controllers.json file.
      * @defaultValue assets/controllers.json
      */
+    controllerJsonPath?: string;
+}
+
+export interface InitializedStimulusBridgeOptions {
+    enabled: boolean;
     controllerJsonPath: string;
+}
+
+export interface CopyFilesConfig {
+    /**
+     * Source directory to copy files from (relative to project root or absolute).
+     */
+    from: string;
+
+    /**
+     * Destination path template relative to the output directory.
+     * Supports `[path]`, `[name]`, `[ext]`, `[hash]`, and `[hash:N]` placeholders.
+     * @defaultValue [path][name].[ext]
+     */
+    to?: string;
+
+    /**
+     * Regular expression matching filenames to copy.
+     * @defaultValue /.* /
+     */
+    pattern?: RegExp;
+
+    /**
+     * Whether to recursively include files in subdirectories.
+     * @defaultValue true
+     */
+    includeSubdirectories?: boolean;
+
+    /**
+     * Base directory used to compute `[path]` relative paths. Defaults to `from`.
+     */
+    context?: string;
 }
 
 export interface ManifestOptions {
@@ -58,7 +99,7 @@ export interface ManifestOptions {
 
     /**
      * Remove the hash from the key in the manifest.
-     * @defaultValue /(-[a-f0-9]\{8\})(?:\.min)?\.\\w+$/m
+     * @defaultValue /(-[A-Za-z0-9_-]\{8\})(?:\.min)?\.\\w+$/m
      */
     removeKeyHash?: RegExp | boolean;
 }
@@ -70,11 +111,11 @@ interface ParsedManifestOptions extends Omit<ManifestOptions, "removeKeyHash"> {
 export interface ViteEncorePluginOptions {
     /**
      * Add integrity hashes to the entrypoints.json file for all the files it references.
-     * These hashes can then be used, for instance, in the "integrity" attributes of and tags to enable subresource-integrity checks in the browser.
+     * These hashes can then be used, for instance, in the "integrity" attributes of script and link tags to enable subresource-integrity checks in the browser.
      * @see https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity
      * @example
      * ```typescript
-     * export default defineConfig({ mode } => {
+     * export default defineConfig(({ mode }) => ({
      *      base: "https://coolcdn.com/FOO",
      *      build: {
      *          outDir: "web/build",
@@ -82,15 +123,15 @@ export interface ViteEncorePluginOptions {
      *      plugins: [viteEncorePlugin({
      *          enableIntegrityHashes: {
      *              enabled: mode === "production",
-     *              algorithm: "sha384",
+     *              algorithms: ["sha384"],
      *          }
      *      })],
-     * });
+     * }));
      * ```
      * Or with multiple algorithms:
      * @example
      * ```typescript
-     * export default defineConfig({ mode } => {
+     * export default defineConfig(({ mode }) => ({
      *      base: "https://coolcdn.com/FOO",
      *      build: {
      *          outDir: "web/build",
@@ -98,10 +139,10 @@ export interface ViteEncorePluginOptions {
      *      plugins: [viteEncorePlugin({
      *          enableIntegrityHashes: {
      *              enabled: mode === "production",
-     *              algorithms: [ "sha256", "sha384", "sha512"],
+     *              algorithms: ["sha256", "sha384", "sha512"],
      *          }
      *      })],
-     * });
+     * }));
      * ```
      */
     enableIntegrityHashes?: boolean | IntegrityHashesOptions;
@@ -115,13 +156,21 @@ export interface ViteEncorePluginOptions {
      * Options to use when generating the manifest.json file.
      */
     manifestOptions?: ManifestOptions;
+
+    /**
+     * Copy static files into the output directory and register them in manifest.json.
+     */
+    copyFiles?: CopyFilesConfig | CopyFilesConfig[];
 }
 
-export interface InitializedViteEncorePluginOptions extends Omit<ViteEncorePluginOptions, "enableIntegrityHashes" | "enableStimulusBridge" | "manifestOptions"> {
-    enableIntegrityHashes?: IntegrityHashesOptions;
-    enableStimulusBridge?: StimulusBridgeOptions;
-    removeKeyHash?: RegExp;
+export interface InitializedViteEncorePluginOptions extends Omit<
+    ViteEncorePluginOptions,
+    "enableIntegrityHashes" | "enableStimulusBridge" | "manifestOptions" | "copyFiles"
+> {
+    enableIntegrityHashes?: InitializedIntegrityHashesOptions;
+    enableStimulusBridge?: InitializedStimulusBridgeOptions;
     manifestOptions: ParsedManifestOptions;
+    copyFiles: CopyFilesConfig[];
 }
 
 export interface ResolvedViteEncorePluginOptions extends InitializedViteEncorePluginOptions {

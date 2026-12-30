@@ -1,37 +1,54 @@
 import path from "path";
-import type { InputOption } from "rollup";
 import type { ViteDevServer } from "vite";
 import type { EncoreManifestBuilder } from "./manifest";
 import type { ResolvedViteEncorePluginOptions } from "./options";
 import { BuilderBase } from "./shared";
-import { isStyleSheet } from "./utilities";
+import { isStyleSheet, normalizeSlashes, tryRealpath } from "./utilities";
+
+type EntryInputOption = string | string[] | Record<string, string>;
 
 interface EncoreEntrypoint {
     js?: string[];
     css?: string[];
 }
 
-type UnfinishedEncoreEntrypoint = { js: Set<string>; css: Set<string> };
+interface UnfinishedEncoreEntrypoint {
+    js: Set<string>;
+    css: Set<string>;
+}
 
 export interface EncoreEntrypointsManifest {
     entrypoints: Record<string, EncoreEntrypoint>;
     integrity?: Record<string, string>;
 }
 
-const VITE_CLIENT_FILENAME = "@vite/client";
+export const VITE_CLIENT_FILENAME = "@vite/client";
+export const REACT_REFRESH_PREAMBLE_FILENAME = "@vite-encore/react-refresh";
 
-function mapInputs(buffer: Map<string, string>, input: InputOption) {
-    if (typeof input === "string") {
-        buffer.set(input, input);
-    }
-    else if (Array.isArray(input)) {
-        for (const item of input) {
-            mapInputs(buffer, item);
+function normalizeDevInputPath(filePath: string, root: string): string {
+    if (path.isAbsolute(filePath)) {
+        const realRoot = tryRealpath(root);
+        const realFile = tryRealpath(filePath);
+        const relativePath = path.relative(realRoot, realFile);
+        if (!relativePath.startsWith("..") && !path.isAbsolute(relativePath)) {
+            return normalizeSlashes(relativePath);
         }
+        return `/@fs/${normalizeSlashes(filePath).replace(/^\/+/, "")}`;
     }
-    else {
+    return normalizeSlashes(filePath).replace(/^\.\//, "");
+}
+
+function mapInputs(buffer: Map<string, string>, input: EntryInputOption, root: string) {
+    if (typeof input === "string") {
+        const entryName = path.parse(input).name;
+        buffer.set(entryName, normalizeDevInputPath(input, root));
+    } else if (Array.isArray(input)) {
+        for (const item of input) {
+            mapInputs(buffer, item, root);
+        }
+    } else {
         for (const [key, value] of Object.entries(input)) {
-            buffer.set(key, value);
+            buffer.set(key, normalizeDevInputPath(value, root));
         }
     }
 }
@@ -48,20 +65,42 @@ export class EncoreEntrypointsBuilder extends BuilderBase {
         this.loadRequiredConfig(options);
     }
 
-    public addEntry(name: string, scriptFiles?: string[], styleFiles?: string[]): UnfinishedEncoreEntrypoint {
+    public reset() {
+        this.#entrypoints.clear();
+        this.#integrity.clear();
+    }
+
+    public addEntry(
+        name: string,
+        scriptFiles?: string[],
+        styleFiles?: string[],
+    ): UnfinishedEncoreEntrypoint {
         let entry = this.#entrypoints.get(name);
         if (!entry) {
             entry = { js: new Set(), css: new Set() };
             this.#entrypoints.set(name, entry);
         }
-        scriptFiles?.forEach(file => entry.js.add(file));
-        styleFiles?.forEach(file => entry.css.add(file));
+        scriptFiles?.forEach((file) => entry.js.add(normalizeSlashes(file)));
+        styleFiles?.forEach((file) => entry.css.add(normalizeSlashes(file)));
 
         return entry;
     }
 
     public addIntegrityEntry(filename: string, hash: string) {
-        this.#integrity.set(filename, hash);
+        this.#integrity.set(normalizeSlashes(filename), hash);
+    }
+
+    public getReferencedFiles(): Set<string> {
+        const referenced = new Set<string>();
+        for (const entry of this.#entrypoints.values()) {
+            for (const js of entry.js) {
+                referenced.add(js);
+            }
+            for (const css of entry.css) {
+                referenced.add(css);
+            }
+        }
+        return referenced;
     }
 
     public build(): Readonly<EncoreEntrypointsManifest> {
@@ -90,20 +129,33 @@ export class EncoreEntrypointsBuilder extends BuilderBase {
         return manifest;
     }
 
-    public injectDevServerEntrypoints(hook: ViteDevServer, manifest: EncoreManifestBuilder) {
-        this.addEntry(VITE_CLIENT_FILENAME, [VITE_CLIENT_FILENAME]);
-        if (hook.config.build.rollupOptions.input) {
+    public injectDevServerEntrypoints(
+        hook: ViteDevServer,
+        manifest: EncoreManifestBuilder,
+        includeReactRefresh: boolean = false,
+    ) {
+        const preambleScripts = includeReactRefresh
+            ? [VITE_CLIENT_FILENAME, REACT_REFRESH_PREAMBLE_FILENAME]
+            : [VITE_CLIENT_FILENAME];
+
+        this.addEntry(VITE_CLIENT_FILENAME, preambleScripts);
+        const buildConfig = hook.config.build as {
+            rolldownOptions?: { input?: EntryInputOption };
+            rollupOptions?: { input?: EntryInputOption };
+        };
+        const buildInput = buildConfig.rolldownOptions?.input ?? buildConfig.rollupOptions?.input;
+        if (buildInput) {
             const inputs: Map<string, string> = new Map();
-            mapInputs(inputs, hook.config.build.rollupOptions.input);
+            mapInputs(inputs, buildInput, hook.config.root);
             for (const [entryName, entryFilename] of inputs.entries()) {
-                const filename = path.basename(entryFilename);
-                let extension = path.extname(filename);
-                const entry = this.addEntry(entryName, [VITE_CLIENT_FILENAME]);
+                const filename = path.posix.basename(entryFilename);
+                let extension: string;
                 if (isStyleSheet(filename)) {
+                    const entry = this.addEntry(entryName, [VITE_CLIENT_FILENAME]);
                     extension = ".css";
                     entry.css.add(entryFilename);
-                }
-                else {
+                } else {
+                    const entry = this.addEntry(entryName, preambleScripts);
                     extension = ".js";
                     entry.js.add(entryFilename);
                 }
