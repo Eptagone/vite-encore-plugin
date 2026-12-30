@@ -1,6 +1,7 @@
 .vscode
 .oxfmtrc.json
 .oxlintrc.json
+AGENTS.md
 example-projects
 lefthook.yml
 src
