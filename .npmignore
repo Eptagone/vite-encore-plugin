@@ -1,3 +1,6 @@
+.agents
+.github
+.node-version
 .vscode
 .oxfmtrc.json
 .oxlintrc.json
